@@ -34,7 +34,7 @@ import type {
 const makeCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ', 4)
 /** Mark offline quickly so flaky Wi‑Fi / background tabs don't look "stuck online". */
 const DISCONNECT_GRACE_MS = 20_000
-const HOST_TRANSFER_AFTER_MS = 90_000
+const HOST_TRANSFER_AFTER_MS = 3 * 60_000
 const ROOM_IDLE_MS = 12 * 60 * 60 * 1000
 
 const rooms = new Map<string, Room>()

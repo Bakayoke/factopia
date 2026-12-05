@@ -1,3 +1,4 @@
+import { installWakeReconnect } from './wakeReconnect'
 import { captureSessionToken, withSessionToken } from './sessionToken'
 import { io, Socket } from 'socket.io-client'
 import type {
@@ -67,6 +68,7 @@ export function getSocket() {
       reconnectionDelayMax: 5000,
       timeout: 20_000,
     })
+    installWakeReconnect(socket, () => ensureSessionBound())
   }
 
   if (!connectionListenersAttached) {
@@ -174,24 +176,20 @@ function whenConnected(): Promise<Socket> {
     const timer = setTimeout(() => {
       cleanup()
       reject(new Error('Kunde inte ansluta till servern. Kolla nätverket och försök igen.'))
-    }, 15_000)
+    }, 20_000)
 
+    // Don't give up on a single failed attempt: socket.io keeps retrying,
+    // and a brief network blip should feel like a pause, not an error.
     const onConnect = () => {
       cleanup()
       resolve(s)
     }
-    const onError = (err: Error) => {
-      cleanup()
-      reject(new Error(err?.message || 'Anslutningen misslyckades'))
-    }
     const cleanup = () => {
       clearTimeout(timer)
       s.off('connect', onConnect)
-      s.off('connect_error', onError)
     }
 
     s.on('connect', onConnect)
-    s.on('connect_error', onError)
     if (!s.active) s.connect()
   })
 }
