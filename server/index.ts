@@ -48,6 +48,10 @@ import {
   initStats,
   renderStatsHtml,
 } from './stats.js'
+import { sessionTokenFor } from './sessionTokens.js'
+import { hardenSocket, installProcessGuards } from './socketGuard.js'
+
+installProcessGuards()
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT) || 3001
@@ -179,6 +183,8 @@ function broadcastRoom(roomCode: string) {
 }
 
 io.on('connection', (socket) => {
+  hardenSocket(socket)
+
   socket.on('create', ({ name, questionCount, hostPlays, advanceMode, language, partyToken }, ack) => {
     try {
       const { room, playerId, leftCode } = createRoom(
@@ -194,7 +200,7 @@ io.on('connection', (socket) => {
       if (leftCode) broadcastRoom(leftCode)
       socket.join(room.code)
       const payload = { playerId, room: toPublicRoom(room, playerId) }
-      ack?.(payload)
+      ack?.({ ...payload, sessionToken: sessionTokenFor(room, playerId) })
       socket.emit('room', payload.room)
     } catch {
       ack?.({ error: 'Kunde inte skapa spel' })
@@ -274,13 +280,17 @@ io.on('connection', (socket) => {
     leaveSocketRooms(socket, [result.leftCode])
     if (result.leftCode) broadcastRoom(result.leftCode)
     socket.join(result.room.code)
-    const payload = { playerId: result.playerId, room: toPublicRoom(result.room, result.playerId) }
+    const payload = {
+      playerId: result.playerId,
+      room: toPublicRoom(result.room, result.playerId),
+      sessionToken: sessionTokenFor(result.room, result.playerId),
+    }
     ack?.(payload)
     broadcastRoom(result.room.code)
   })
 
-  socket.on('rejoin', ({ code, playerId }, ack) => {
-    const result = reconnectSocket(code, playerId, socket.id)
+  socket.on('rejoin', ({ code, playerId, sessionToken }, ack) => {
+    const result = reconnectSocket(String(code ?? ''), String(playerId ?? ''), socket.id, sessionToken)
     if ('error' in result) {
       ack?.({ error: result.error })
       return
@@ -288,7 +298,11 @@ io.on('connection', (socket) => {
     leaveSocketRooms(socket, [result.leftCode])
     if (result.leftCode) broadcastRoom(result.leftCode)
     socket.join(result.room.code)
-    ack?.({ playerId, room: toPublicRoom(result.room, playerId) })
+    ack?.({
+      playerId,
+      room: toPublicRoom(result.room, playerId),
+      sessionToken: sessionTokenFor(result.room, playerId),
+    })
     broadcastRoom(result.room.code)
   })
 

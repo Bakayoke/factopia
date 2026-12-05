@@ -1,3 +1,4 @@
+import { verifySessionToken } from './sessionTokens.js'
 import { customAlphabet } from 'nanoid'
 import { categoriesForPack, normalizePackId, type CategoryPackId } from './packs.js'
 import { pickQuestions } from './questions.js'
@@ -1089,11 +1090,13 @@ export function reconnectSocket(
   code: string,
   playerId: string,
   socketId: string,
+  sessionToken?: unknown,
 ): { room: Room; leftCode?: string } | { error: string } {
   const room = rooms.get(code.toUpperCase())
   if (!room) return { error: 'Rummet finns inte' }
   const player = room.players.find((p) => p.id === playerId)
   if (!player) return { error: 'Spelaren hittades inte' }
+  if (!verifySessionToken(room, playerId, sessionToken)) return { error: 'Sessionen finns inte längre – gå med igen' }
 
   const left = detachSocket(socketId)
   cancelDisconnectTimer(room.code, playerId)
