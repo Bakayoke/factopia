@@ -1,3 +1,4 @@
+import { captureSessionToken, withSessionToken } from './sessionToken'
 import { io, Socket } from 'socket.io-client'
 import type {
   AdvanceMode,
@@ -205,7 +206,8 @@ async function emitAck<T>(event: string, data: unknown): Promise<Ack<T>> {
       await ensureSessionBound(2)
     }
     return await new Promise<Ack<T>>((resolve) => {
-      s.timeout(12_000).emit(event, data, (err: Error | null, res: Ack<T>) => {
+      s.timeout(12_000).emit(event, withSessionToken(data), (err: Error | null, res: Ack<T>) => {
+        if (!err) captureSessionToken(res, data)
         if (err) resolve({ error: 'Inget svar från servern' } as Ack<T>)
         else resolve(res ?? ({ error: 'Tomt svar' } as Ack<T>))
       })
