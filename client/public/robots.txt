@@ -47,4 +47,4 @@ Disallow: /
 User-agent: YouBot
 Disallow: /
 
-Sitemap: https://factopia.net/
+Sitemap: https://factopia.net/sitemap.xml
