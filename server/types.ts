@@ -139,6 +139,10 @@ export type PublicRoom = {
   optionCounts: [number, number, number, number] | null
   rankDrama: RankDrama | null
   suddenDeath: boolean
+  /** False when the next question is the host's own and can't be voted away */
+  packVoteOpen: boolean
+  /** Server clock when this was sent, so clients can correct a wrong device clock */
+  serverNow: number
   nextPackVotes: Record<string, CategoryPackId>
   yourPackVote: CategoryPackId | null
   yourStreak: number

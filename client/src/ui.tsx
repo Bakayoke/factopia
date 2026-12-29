@@ -1,3 +1,4 @@
+import { serverNow } from './serverClock'
 import { useEffect, useMemo, useState } from 'react'
 
 type Piece = { id: number; left: number; delay: number; duration: number; color: string; rotate: number }
@@ -37,11 +38,11 @@ export function Confetti({ count = 36 }: { count?: number }) {
 }
 
 export function useCountdown(endsAt: number | null, totalMs = 20_000) {
-  const [now, setNow] = useState(() => Date.now())
+  const [now, setNow] = useState(() => serverNow())
 
   useEffect(() => {
     if (!endsAt) return
-    const id = setInterval(() => setNow(Date.now()), 100)
+    const id = setInterval(() => setNow(serverNow()), 100)
     return () => clearInterval(id)
   }, [endsAt])
 

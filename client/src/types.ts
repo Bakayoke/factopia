@@ -82,6 +82,8 @@ export type PublicRoom = {
   optionCounts?: [number, number, number, number] | null
   rankDrama?: RankDrama | null
   suddenDeath?: boolean
+  packVoteOpen?: boolean
+  serverNow?: number
   nextPackVotes?: Partial<Record<string, CategoryPackId>>
   yourPackVote?: CategoryPackId | null
   yourStreak?: number

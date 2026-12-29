@@ -1252,7 +1252,7 @@ function QuestionView({
     room.revealCorrectIndex !== null ? q.options[room.revealCorrectIndex] : null
   const totalVotes = room.optionCounts?.reduce((a, b) => a + b, 0) ?? 0
   const drama = dramaText(room.rankDrama, ui)
-  const canVotePack = revealing && !isSpectator && !isLast
+  const canVotePack = revealing && !isSpectator && !isLast && room.packVoteOpen !== false
   const voteCount = Object.keys(room.nextPackVotes ?? {}).length
 
   return (

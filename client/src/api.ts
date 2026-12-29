@@ -1,4 +1,5 @@
 import { installWakeReconnect } from './wakeReconnect'
+import { syncServerClock } from './serverClock'
 import { captureSessionToken, withSessionToken } from './sessionToken'
 import { io, Socket } from 'socket.io-client'
 import type {
@@ -81,6 +82,7 @@ export function getSocket() {
       handlers.onConnection?.(false)
     })
     socket.on('room', (room: PublicRoom) => {
+      syncServerClock(room.serverNow)
       const session = loadSession()
       // No session (left / mid create) or wrong room → ignore (prevents home-screen yank)
       if (!session || room.code !== session.code) return
@@ -205,7 +207,10 @@ async function emitAck<T>(event: string, data: unknown): Promise<Ack<T>> {
     }
     return await new Promise<Ack<T>>((resolve) => {
       s.timeout(12_000).emit(event, withSessionToken(data), (err: Error | null, res: Ack<T>) => {
-        if (!err) captureSessionToken(res, data)
+        if (!err) {
+          captureSessionToken(res, data)
+          syncServerClock((res as { room?: PublicRoom } | undefined)?.room?.serverNow)
+        }
         if (err) resolve({ error: 'Inget svar från servern' } as Ack<T>)
         else resolve(res ?? ({ error: 'Tomt svar' } as Ack<T>))
       })
