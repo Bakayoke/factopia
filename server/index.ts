@@ -24,6 +24,7 @@ import {
   setLanguage,
   setCategoryPack,
   setPersistHook,
+  setRoomChangedHook,
   setPublicLobby,
   listPublicLobbies,
   startGame,
@@ -189,6 +190,8 @@ function broadcastRoom(roomCode: string) {
     }
   }
 }
+
+setRoomChangedHook((room) => broadcastRoom(room.code))
 
 io.on('connection', (socket) => {
   hardenSocket(socket)

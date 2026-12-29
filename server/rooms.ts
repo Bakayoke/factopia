@@ -48,6 +48,13 @@ export function setPersistHook(fn: (() => void) | null) {
   onPersist = fn
 }
 
+/** Lets timers in this module push a room update to its connected clients. */
+let onRoomChanged: ((room: Room) => void) | null = null
+
+export function setRoomChangedHook(fn: ((room: Room) => void) | null) {
+  onRoomChanged = fn
+}
+
 function touch(room?: Room) {
   if (room) room.updatedAt = Date.now()
   onPersist?.()
@@ -112,6 +119,21 @@ function scheduleHostTransfer(
     }
   }, delayMs)
   hostTransferTimers.set(code, hostTimer)
+}
+
+/**
+ * Call after a player has connected. A returning host keeps the role; anyone else
+ * leaves a running handover alone, or starts one if the host is offline with none
+ * pending (nobody was online to take over, or the server restarted).
+ */
+function settleHostOnConnect(room: Room, playerId: string) {
+  if (room.hostId === playerId) {
+    cancelHostTransferTimer(room.code)
+    return
+  }
+  const host = room.players.find((p) => p.id === room.hostId)
+  if (host?.connected || hostTransferTimers.has(room.code)) return
+  scheduleHostTransfer(room.code, room.hostId, HOST_TRANSFER_AFTER_MS, (r) => onRoomChanged?.(r))
 }
 
 /**
@@ -317,8 +339,8 @@ export function joinRoom(
 
   if (reclaimable) {
     cancelDisconnectTimer(room.code, reclaimable.id)
-    cancelHostTransferTimer(room.code)
     reclaimable.connected = true
+    settleHostOnConnect(room, reclaimable.id)
     reclaimable.name = displayName
     socketToPlayer.set(socketId, { code: room.code, playerId: reclaimable.id })
     room.waitlist = room.waitlist.filter((w) => w.name.toLowerCase() !== displayName.toLowerCase())
@@ -345,6 +367,7 @@ export function joinRoom(
     playing,
     teamId,
   })
+  settleHostOnConnect(room, playerId)
   // Clear from waitlist if they got in
   room.waitlist = room.waitlist.filter((w) => w.name.toLowerCase() !== displayName.toLowerCase())
   socketToPlayer.set(socketId, { code: room.code, playerId })
@@ -798,10 +821,15 @@ function majorityPack(votes: Record<string, CategoryPackId>): CategoryPackId | n
   return best
 }
 
+/** The host's own questions (evening packs included) are never voted away. */
+function nextQuestionIsCustom(room: Room): boolean {
+  return room.questions[room.currentIndex + 1]?.id.startsWith('custom-') ?? false
+}
+
 function applyPackVotes(room: Room) {
   const pack = majorityPack(room.nextPackVotes)
   room.nextPackVotes = {}
-  if (!pack) return
+  if (!pack || nextQuestionIsCustom(room)) return
   room.categoryPack = pack
   const exclude = new Set(room.recentQuestionIds)
   for (const q of room.questions) exclude.add(q.id)
@@ -900,6 +928,7 @@ export function voteNextPack(
   if (room.currentIndex + 1 >= room.questions.length && !shouldSuddenDeath(room)) {
     return { error: 'Ingen nästa fråga' }
   }
+  if (nextQuestionIsCustom(room)) return { error: 'Nästa fråga är värdens egen' }
   room.nextPackVotes[playerId] = normalizePackId(packId)
   touch(room)
   return room
@@ -1104,8 +1133,8 @@ export function reconnectSocket(
   const sameSeat = bound?.code === room.code && bound.playerId === playerId
   const left = sameSeat ? null : detachSocket(socketId)
   cancelDisconnectTimer(room.code, playerId)
-  cancelHostTransferTimer(room.code)
   player.connected = true
+  settleHostOnConnect(room, playerId)
   for (const [sid, b] of socketToPlayer.entries()) {
     if (b.playerId === playerId && sid !== socketId) socketToPlayer.delete(sid)
   }
@@ -1158,6 +1187,8 @@ export function toPublicRoom(room: Room, playerId?: string): PublicRoom {
     optionCounts: room.status === 'reveal' ? room.optionCounts : null,
     rankDrama: room.status === 'reveal' ? room.rankDrama : null,
     suddenDeath: Boolean(room.suddenDeath),
+    packVoteOpen: room.status === 'reveal' && !nextQuestionIsCustom(room),
+    serverNow: Date.now(),
     nextPackVotes: room.status === 'reveal' ? { ...room.nextPackVotes } : {},
     yourPackVote:
       playerId && room.status === 'reveal' ? (room.nextPackVotes[playerId] ?? null) : null,
