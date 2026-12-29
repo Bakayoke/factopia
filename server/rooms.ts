@@ -1098,7 +1098,11 @@ export function reconnectSocket(
   if (!player) return { error: 'Spelaren hittades inte' }
   if (!verifySessionToken(room, playerId, sessionToken)) return { error: 'Sessionen finns inte längre – gå med igen' }
 
-  const left = detachSocket(socketId)
+  // Same socket, same seat (page woke up / regained focus): detaching first would
+  // briefly take the player offline and hand the host role to someone else.
+  const bound = socketToPlayer.get(socketId)
+  const sameSeat = bound?.code === room.code && bound.playerId === playerId
+  const left = sameSeat ? null : detachSocket(socketId)
   cancelDisconnectTimer(room.code, playerId)
   cancelHostTransferTimer(room.code)
   player.connected = true

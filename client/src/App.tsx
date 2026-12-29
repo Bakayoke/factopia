@@ -232,7 +232,8 @@ export default function App() {
       await setCategoryPack(pendingPack)
       setPendingPack(null)
     }
-    setHostTvDefault(true)
+    // A host who plays needs the answer buttons, so only host-only starts on the TV view
+    setHostTvDefault(!hostPlays)
     setScreen('play')
   }
 
@@ -1102,7 +1103,7 @@ function Lobby({
 
       {error && <p className="error">{error}</p>}
 
-      {isHost && !tvMode && (
+      {isHost && (
         <button
           className="btn btn-primary"
           type="button"
@@ -1110,6 +1111,11 @@ function Lobby({
           disabled={busy}
         >
           {ui.startQuiz}
+        </button>
+      )}
+      {isHost && tvMode && (
+        <button className="btn btn-ghost" type="button" onClick={onToggleTv}>
+          {ui.tvModeOff}
         </button>
       )}
       {!tvMode && (
@@ -1252,6 +1258,13 @@ function QuestionView({
   return (
     <div className={`card stack${tvMode ? ' tv-mode' : ''}`}>
       {tvMode && <ReactionOverlay reactions={reactions} />}
+      {tvMode && isHost && (
+        <div className="meta-toolbar">
+          <button className="btn-tiny" type="button" onClick={onToggleTv}>
+            {ui.tvModeOff}
+          </button>
+        </div>
+      )}
       {!tvMode && (
         <div className="meta-toolbar">
           {isHost && (

@@ -20,6 +20,7 @@ const PACK_LABEL: Record<EveningPackId, keyof Ui> = {
   office: 'packOffice',
   family: 'packFamily',
   partyNight: 'packPartyNight',
+  newYear: 'packNewYear',
 }
 
 export function LobbyTeamAndCustoms({
